@@ -14,13 +14,13 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # 2026-12-05：Ubuntu 26.04 への切り替わりで止まったので 24.04 に固定
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       - name: 道具（osmium）を入れる
         run: |
           sudo apt-get update -qq
