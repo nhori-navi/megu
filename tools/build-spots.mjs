@@ -9,7 +9,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import readline from 'node:readline';
 
-const ctx = vm.createContext({ console, setTimeout, clearTimeout });
+// 2026-12-05：base.js（版20〜）が画面の明るさのために window・document を使うので、ここでは「何もしない代役」を渡す（画面はないので動かなくてよい）
+const noop = () => {};
+const fakeDoc = { documentElement: { classList: { toggle: noop, add: noop, remove: noop, contains: () => false } }, querySelector: () => null, querySelectorAll: () => [],
+  getElementById: () => null, addEventListener: noop, createElement: () => ({ style: {}, classList: { toggle: noop, add: noop, remove: noop } }) };
+const ctx = vm.createContext({ console, setTimeout, clearTimeout, document: fakeDoc, addEventListener: noop,
+  matchMedia: () => ({ matches: false, addEventListener: noop }), navigator: { userAgent: 'node' } });
+ctx.window = ctx; ctx.parent = ctx; ctx.self = ctx;
 for (const f of ['js/base.js', 'js/data.js']) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
 ctx.__city = JSON.parse(fs.readFileSync('data/city.json', 'utf8'));
 vm.runInContext('initCity(__city)', ctx);
