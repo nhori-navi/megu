@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04   # 2026-12-05：Ubuntu 26.04 への切り替わりで止まったので 24.04 に固定
+    runs-on: ubuntu-24.04   # 2026-12-05：10月に動いていたのと同じ OS に固定（ubuntu-latest は 26.04 に変わった）
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -25,12 +25,23 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq osmium-tool
-      - name: 関東と中部の地図データをダウンロードする（OpenStreetMap・Geofabrik）
+      - name: 関東と中部の地図データをダウンロードする（OpenStreetMap）
+        # 2026-12-05：取れなかった理由（HTTP の番号）を Summary の Annotations に出す。Geofabrik がだめなら openstreetmap.fr も試す
         run: |
           mkdir -p tmp
+          UA="MeguMiru-spots/1.0 (monthly, personal use; https://github.com/nhori-navi/megu)"
           for r in kanto chubu; do
-            curl -fSL --retry 5 --retry-delay 20 --progress-bar -o tmp/$r.osm.pbf https://download.geofabrik.de/asia/japan/$r-latest.osm.pbf 2>&1 | tr '\r' '\n' | awk 'NR % 40 == 0'
-            ls -lh tmp/$r.osm.pbf
+            ok=0; why=""
+            for u in "https://download.geofabrik.de/asia/japan/$r-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/asia/japan/$r-latest.osm.pbf"; do
+              echo "▶ $u"
+              rc=0
+              code=$(curl -sSL -A "$UA" --retry 3 --retry-delay 30 --connect-timeout 30 -o tmp/$r.osm.pbf -w '%{http_code}' "$u") || rc=$?
+              echo "  返事：HTTP ${code:-なし}・curl の番号 $rc"
+              if [ "$rc" = 0 ] && [ "$code" = "200" ] && [ -s tmp/$r.osm.pbf ]; then ok=1; ls -lh tmp/$r.osm.pbf; break; fi
+              why="$why ${u%%/asia*}→HTTP ${code:-なし}・curl $rc"
+              rm -f tmp/$r.osm.pbf
+            done
+            if [ "$ok" != 1 ]; then echo "::error::$r の地図データを取れませんでした：$why"; exit 1; fi
           done
       - name: 駅・道の駅・ミュージアム・史跡と、鉄道の路線を抜き出す
         run: |
